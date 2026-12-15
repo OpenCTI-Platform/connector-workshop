@@ -16,6 +16,19 @@ docker compose up -d
 docker 
 ```
 
+The `rustfs` service runs [RustFS](https://rustfs.com), an open source S3-compatible object storage, with the former `MINIO_ROOT_*` variables. It keeps its files in the `rustfsdata` volume.
+
+### Upgrading a lab that ran Silo
+
+If `docker volume ls` shows `xtm_s3data` (`<COMPOSE_PROJECT_NAME>_s3data`) from a previous lab, reset the lab before using it: the storage starts empty while OpenCTI and XTM One keep their data. This erases all lab data (OpenCTI, XTM One, RabbitMQ, keys). If another stack runs under the same project name, such as [XTM Platform for Docker](https://github.com/FiligranHQ/xtm-docker) or the former OpenCTI Docker deployment (both use `xtm` by default), do not run these commands: they would also remove its containers and its volumes of the same names (`esdata`, `redisdata`...); give the lab another `COMPOSE_PROJECT_NAME` instead.
+
+```bash
+docker compose down -v --remove-orphans
+docker compose up -d
+```
+
+`--remove-orphans` also removes the former `minio` container. `down -v` does not remove the former `xtm_s3data` volume. If no other stack runs under the project name `xtm` (XTM Platform for Docker and the former OpenCTI Docker deployment keep their live object storage in `xtm_s3data`), remove it with `docker volume rm xtm_s3data`.
+
 ## Check the platform is healthy
 
 Check connection to the platform with the provided Python script:

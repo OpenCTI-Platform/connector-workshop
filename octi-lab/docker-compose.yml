@@ -69,22 +69,25 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
-  minio:
-    image: pgsty/silo:latest
+  rustfs:
+    image: rustfs/rustfs:1.0.7
     volumes:
-      - s3data:/data
+      # New volume: RustFS runs as uid 10001 and cannot start on the s3data volume written by Silo (root)
+      - rustfsdata:/data
     ports:
       - "9000:9000"
     environment:
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}    
-    command: server /data
+      RUSTFS_ACCESS_KEY: ${MINIO_ROOT_USER}
+      RUSTFS_SECRET_KEY: ${MINIO_ROOT_PASSWORD}
+      RUSTFS_OBS_LOG_DIRECTORY: "" # logs to stdout (docker logs) instead of files inside the container
+      RUSTFS_CHECK_UPDATE: "false" # no call to version.rustfs.com at each start
     restart: always
     healthcheck:
-      test: ["CMD", "mc", "ready", "local"]
+      test: ["CMD", "curl", "-f", "http://localhost:9000/health/ready"]
       interval: 10s
       timeout: 5s
       retries: 3
+      start_period: 60s
   rabbitmq:
     image: rabbitmq:4.3-management
     environment:
@@ -152,7 +155,7 @@ services:
       - REDIS__PORT=6379
       - ELASTICSEARCH__URL=http://elasticsearch:9200
       - ELASTICSEARCH__NUMBER_OF_REPLICAS=0
-      - MINIO__ENDPOINT=minio
+      - MINIO__ENDPOINT=rustfs
       - MINIO__PORT=9000
       - MINIO__USE_SSL=false
       - MINIO__ACCESS_KEY=${MINIO_ROOT_USER}
@@ -177,7 +180,7 @@ services:
         condition: service_healthy
       elasticsearch:
         condition: service_healthy
-      minio:
+      rustfs:
         condition: service_healthy
       rabbitmq:
         condition: service_healthy
@@ -365,7 +368,7 @@ services:
       - SECRET_KEY=${XTM_ONE_SECRET_KEY}
       - DATABASE_URL=postgresql+asyncpg://${XTM_ONE_POSTGRES_USER}:${XTM_ONE_POSTGRES_PASSWORD}@pgsql-xtm-one:5432/xtm_one
       - REDIS_URL=redis://redis:6379
-      - S3_ENDPOINT=minio:9000
+      - S3_ENDPOINT=rustfs:9000
       - S3_ACCESS_KEY=${MINIO_ROOT_USER}
       - S3_SECRET_KEY=${MINIO_ROOT_PASSWORD}
       - S3_BUCKET=${XTM_ONE_S3_BUCKET:-xtm-one-files}
@@ -382,7 +385,7 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-      minio:
+      rustfs:
         condition: service_healthy
     restart: always
     healthcheck:
@@ -402,7 +405,7 @@ services:
       - SECRET_KEY=${XTM_ONE_SECRET_KEY}
       - DATABASE_URL=postgresql+asyncpg://${XTM_ONE_POSTGRES_USER}:${XTM_ONE_POSTGRES_PASSWORD}@pgsql-xtm-one:5432/xtm_one
       - REDIS_URL=redis://redis:6379
-      - S3_ENDPOINT=minio:9000
+      - S3_ENDPOINT=rustfs:9000
       - S3_ACCESS_KEY=${MINIO_ROOT_USER}
       - S3_SECRET_KEY=${MINIO_ROOT_PASSWORD}
       - S3_BUCKET=${XTM_ONE_S3_BUCKET:-xtm-one-files}
@@ -417,7 +420,7 @@ services:
 
 volumes:
   esdata:
-  s3data:
+  rustfsdata:
   redisdata:
   amqpdata:
   rsakeys:
